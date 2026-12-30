@@ -7,7 +7,7 @@ Respeite os limites estritos de CPU, memória, I/O e conexões persistentes de b
 Projete Workers para V8 Isolates (sem estado em memória de container).
 
 - **Workers Static Assets vs Cloudflare Pages:** a recomendação oficial da Cloudflare para todos os novos projetos (estáticos, SPAs e fullstack) é **Cloudflare Workers Static Assets** (requisições a assets estáticos são gratuitas e dão acesso completo a Durable Objects, Workflows, Containers, Cron Triggers e Observability). Para Next.js em Workers, use **`vinext`** (plugin Vite recomendado, valide com `npx vinext check`) ou o adaptador **OpenNext** (`opennextjs-cloudflare`); para Vite/SPA/React Router/TanStack Start use `@cloudflare/vite-plugin`, e para Astro use `@astrojs/cloudflare`.
-- **`wrangler.jsonc` como padrão:** prefira **`wrangler.jsonc`** sobre `wrangler.toml` (recursos mais novos do Wrangler ficam restritos a JSON, além de suportar `"$schema"` e auto-provisioning de bindings). O novo CLI `cf` (beta) cobre recursos de API, enquanto **Wrangler** segue padrão para dev local e deploy. Ative `nodejs_compat` apenas quando precisar de APIs Node específicas, preferindo Web Standards e **Hono**.
+- **`wrangler.jsonc` como padrão:** prefira **`wrangler.jsonc`** sobre `wrangler.toml` (recursos mais novos do Wrangler ficam restritos a JSON, além de suportar `"$schema"` e auto-provisioning de bindings). O novo CLI `cf` (beta) cobre recursos de API, enquanto **Wrangler** segue padrão para dev local e deploy. Em `compatibility_date >= 2026-08-04`, `nodejs_compat` e `nodejs_compat_v2` já vêm habilitados por padrão (omita em novas configs e use `no_nodejs_compat`/`no_nodejs_compat_v2` só se precisar desativar), ainda preferindo Web Standards e **Hono**.
 - **Configuração explícita de `assets` e pegadinhas de SPA:**
 
 ```jsonc
@@ -36,7 +36,7 @@ Projete Workers para V8 Isolates (sem estado em memória de container).
 - **Workers KV:** consistência eventual com `cacheTtl` padrão de **60s**, inclusive para **buscas negativas** (uma chave recém-gravada pode continuar retornando `null` por até 60s em outros PoPs). Limite de 1 escrita/s por chave e 25 MiB por valor. Proibido para billing, locks ou contadores exatos.
 - **Queues:** entrega *at-least-once*, até 128 KB por mensagem e 100 msgs (256 KB) por `sendBatch`. Sempre dê `message.ack()` individualmente; se uma mensagem falhar sem `ack` nas demais, **todo o lote é reentregue**.
 - **Durable Objects (DO):** prefira **SQLite-backed DO** (10 GB/objeto, único disponível no Free). Nunca use um único DO como singleton global nem faça I/O externo dentro de `blockConcurrencyWhile()`. Para WebSockets, use a **Hibernation WebSocket API** (`acceptWebSocket` + `serializeAttachment`), lembrando que a RAM zera ao hibernar; descarte o `DurableObjectStub` após exceção e nunca dê retry quando `error.overloaded === true`.
-- **Hyperdrive:** pooler transacional global para Postgres externo (não suporta D1). **Query caching** vem ligado por padrão (`max_age` 60s) e **não inválida após writes:** para leituras read-after-write (auth, sessões, billing), crie uma **segunda config Hyperdrive com cache desabilitado** no mesmo Worker. Configure `max_size` abaixo do limite do banco (é um soft limit).
+- **Hyperdrive:** pooler transacional global para Postgres externo (não suporta D1). **Query caching** vem ligado por padrão (`max_age` 60s) e **não invalida após escritas:** para leituras read-after-write (auth, sessões, billing), crie uma **segunda config Hyperdrive com cache desabilitado** no mesmo Worker. Configure `max_size` abaixo do limite do banco (é um soft limit).
 
 ## Tabela Rápida de Primitivos Cloudflare
 
@@ -59,5 +59,5 @@ Projete Workers para V8 Isolates (sem estado em memória de container).
 ## Armadilhas Comuns em Edge e Serverless
 
 - **Estado em memória global:** nunca guarde sessões, rate limits ou cache crítico em variáveis globais do módulo; isolates e instâncias Fluid são compartilhados ou reciclados sem aviso.
-- **Subrequests em cascata:** evite chamadas N+1 para bancos remotos a partir do edge; consolide em batch, use Hyperdrive para Postgres ou aproxime a compute da região do banco.
+- **Subrequests em cascata:** evite chamadas N+1 para bancos remotos a partir do edge; consolide em batch, use Hyperdrive para Postgres ou aproxime a computação da região do banco.
 - **Segredos e bindings:** use `wrangler secret put` ou `vercel env add NOME --type secret` (e `vercel env run` sem gravar segredos em disco); nunca versione tokens em `wrangler.jsonc` ou `.env`.

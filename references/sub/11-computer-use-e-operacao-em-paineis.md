@@ -8,8 +8,8 @@ Jamais assuma que o agente só pode editar código local e devolver uma lista de
 
 1. **Servidores MCP oficiais conectados (1a escolha quando disponíveis):** chame primeiro as ferramentas MCP configuradas no ambiente. Elas são estruturadas, rápidas, tipadas e reduzem erro visual ao inspecionar schemas, aplicar migrações, consultar logs, criar recursos ou ler configurações.
 2. **CLI e APIs oficiais (2a escolha ou complemento):** use as CLIs oficiais para deploys reprodutíveis, variáveis/segredos em lote, emuladores locais, túneis de webhook e automações não expostas no MCP.
-3. **Computer Use nos painéis e apps (3a escolha ou quando exclusivo da UI):** use controle de navegador/desktop sempre que não houver MCP/CLI conectado ou a etapa exigir interface gráfica (onboarding de conta, consentimento OAuth, vinculação Play Console / App Check, painéis sem MCP oficial como PagBank/Pagar.me ou ativação de filas pausadas).
-4. **Combine os três sem atrito:** exemplo típico: autenticar OAuth via Computer Use, aplicar schema/migração via MCP (Supabase/Neon) ou CLI, injetar segredos via CLI e validar o fluxo real com testes no terminal.
+3. **Computer Use nos painéis e apps (3a escolha ou quando exclusivo da UI):** use controle de navegador/desktop sempre que não houver MCP/CLI conectado ou a etapa exigir interface gráfica (configuração inicial de conta, consentimento OAuth, vinculação Play Console / App Check, painéis sem MCP oficial como PagBank/Pagar.me ou ativação de filas pausadas).
+4. **Combine os três sem atrito:** exemplo típico: autenticar OAuth via Computer Use, aplicar schema/migração via MCP (Supabase/Neon) ou CLI, injetar segredos via CLI e validar o fluxo real com testes no terminal. Se uma camada falhar por permissão ou não cobrir a operação, desça automaticamente para a próxima e peça ação manual apenas diante de bloqueio real de autenticação, permissão administrativa ou faturamento.
 
 ## 3. Catálogo Oficial de Servidores MCP
 
@@ -30,24 +30,20 @@ Jamais assuma que o agente só pode editar código local e devolver uma lista de
 
 ## 4. Comandos Essenciais de CLI (Complemento ao MCP)
 
-- **Supabase (CLI v3, local por padrão):** `supabase start`, `supabase migration new <nome>`, `supabase db diff`, `supabase db push --remote`, `supabase functions deploy <nome>`, `supabase secrets set --env-file .env.local`, `supabase gen types typescript --remote="$REF" --schema public > database.types.ts`.
-- **Neon (`neon` / `neonctl`):** `neon branches create --name pr-42 --parent main --no-secrets`, `neon connection-string pr-42 --pooled`, `neon roles create --name app_rw --access read_write`, `neon projects get <id> --output json`.
-- **Firebase:** `firebase login`, `firebase init`, `firebase emulators:start`, `firebase apps:sdkconfig ANDROID`, `firebase functions:secrets:set NOME`, `firebase deploy --only firestore:rules,functions`.
-- **Cloudflare (`wrangler`):** `npx wrangler dev`, `npx wrangler deploy`, `npx wrangler secret put <KEY>` (ou `versions secret put`), `npx wrangler d1 migrations apply <DB> --remote`, `npx wrangler r2 bucket create <NAME>`, `npx wrangler tail`.
-- **Vercel:** `vercel link`, `vercel env pull .env.local`, `vercel env add NOME --environment production --type secret`, `vercel env run -e development -- <cmd>`, `vercel --prod` (ou `--skip-domain` + `vercel promote`), `vercel logs runtime --query 'level:error' --since 1h`, `vercel domains verify <dom> --project <proj>`.
-- **Stripe:** `stripe login`, `stripe listen --all-snapshot --forward-to localhost:4242/webhooks/stripe`, `stripe trigger checkout.session.completed`, `stripe events resend <evt_id>`.
+- **Supabase (CLI v3, local por padrão; detalhes em `../03-postgres-supabase-e-neon.md`):** `supabase start`, `supabase migration new <nome>`, `supabase db diff`, `supabase db push --remote`, `supabase functions deploy <nome>`, `supabase secrets set --env-file .env.local`, `supabase gen types typescript --remote="$REF" --schema public > database.types.ts`.
+- **Neon (`neon` / `neonctl`; detalhes em `../03-postgres-supabase-e-neon.md`):** `neon branches create --name pr-42 --parent main --no-secrets`, `neon connection-string pr-42 --pooled`, `neon roles create --name app_rw --access read_write`, `neon projects get <id> --output json`.
+- **Firebase (detalhes em `04-firebase-convex-e-baas.md`):** `firebase login`, `firebase init`, `firebase emulators:start`, `firebase apps:sdkconfig ANDROID`, `firebase functions:secrets:set NOME`, `firebase deploy --only firestore:rules,functions`.
+- **Cloudflare (`wrangler`; detalhes em `../05-cloudflare-edge-e-serverless.md`):** `npx wrangler dev`, `npx wrangler deploy`, `npx wrangler secret put <KEY>` (ou `versions secret put`), `npx wrangler d1 migrations apply <DB> --remote`, `npx wrangler r2 bucket create <NAME>`, `npx wrangler tail`.
+- **Vercel (detalhes em `../05-cloudflare-edge-e-serverless.md`):** `vercel link`, `vercel env pull .env.local`, `vercel env add NOME --environment production --type secret`, `vercel env run -e development -- <cmd>`, `vercel --prod` (ou `--skip-domain` + `vercel promote`), `vercel logs runtime --query 'level:error' --since 1h`, `vercel domains verify <dom> --project <proj>`.
+- **Stripe (detalhes em `../06-pagamentos-stripe-e-paypal.md`):** `stripe login`, `stripe listen --all-snapshot --forward-to localhost:4242/webhooks/stripe`, `stripe trigger checkout.session.completed`, `stripe events resend <evt_id>`.
 
 ## 5. Protocolo Seguro em 4 Etapas (MCP, CLI e Computer Use)
 
 1. **Inspecionar antes de agir:** confirme conta, organização, projeto, região e ambiente (`Sandbox`/`Test` vs `Live`/`Production`) e cheque se o recurso já existe antes de qualquer mutação.
-2. **Portões de confirmação humana obrigatórios:** pause e peça autorização explícita antes de:
+2. **Portões de confirmação humana obrigatórios:** pause apenas a ação no painel externo e peça autorização explícita antes de (entregando normalmente todo artefato local não bloqueado):
    - Login manual, 2FA, passkey, CAPTCHA ou consentimento OAuth de um novo servidor MCP.
    - Compras, upgrades de plano ou ativação de recursos pagos fora da camada gratuita.
    - Exclusão de projeto, banco, tabela, bucket, DNS ativo ou rotação/revogação de chaves em produção.
    - Virada de gateway de pagamento de `Sandbox`/`Test` para `Live`/`Production`.
 3. **Higiene rigorosa de segredos:** salve API keys, connection strings e signing secrets direto no cofre de variáveis (`wrangler secret`, `vercel env add --type secret`, `firebase functions:secrets:set`, `supabase secrets set` ou `.env.local` no `.gitignore`). Nunca grave segredos em código versionado, logs ou respostas no chat.
 4. **Verificação real pós-configuração:** disparar um comando MCP/CLI ou salvar no painel não substitui teste real. Dispare um evento de teste de webhook verificando `200 OK` + gravação em `webhook_events`, execute o login OAuth, teste banco/Redis e valide `/healthz` e `/readyz`.
-
-## 6. Fallback Automático entre Camadas
-
-Se um servidor MCP retornar erro de permissão ou não cobrir uma operação, caia para a CLI oficial; se a CLI não cobrir, opere o painel via Computer Use; só peça ação manual do usuário diante de bloqueio real de autenticação, permissão administrativa ou faturamento.

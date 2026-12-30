@@ -17,7 +17,7 @@
 
 - **Fluxo padrão de escrita segura:** `Route` (middleware `auth:sanctum`) -> `FormRequest` (validação + `$request->validated()`, nunca `$request->all()`) -> `Policy`/`Gate` (anti-IDOR verificando `$user->tenant_id === $model->tenant_id`) -> `Action`/`Service` com `DB::transaction()`.
 - **Eloquent sem N+1 e mass assignment:** declare `$fillable` explícito nos Models, habilite `Model::preventLazyLoading(!app()->isProduction())` no `AppServiceProvider`, carregue relações com `with()`/`load()` e use `cursorPaginate()` em listas grandes.
-- **Auth, Filas e Performance:** use **Laravel Sanctum** para SPAs (cookies) e tokens de API, **Laravel Queues** com Redis + **Horizon** para e-mails/webhooks/jobs assíncronos e **Laravel Octane** (FrankenPHP/Swoole) quando precisar de throughput elevado sem vazamento de estado entre requisições.
+- **Auth, Filas e Performance:** use **Laravel Sanctum** para SPAs (cookies) e tokens de API, **Laravel Queues** com Redis + **Horizon** para e-mails/webhooks/jobs assíncronos e **Laravel Octane** (FrankenPHP/Swoole) quando precisar de vazão elevada sem vazamento de estado entre requisições.
 
 ## 4. Go (`net/http`, Gin, Chi e Fiber)
 
@@ -47,7 +47,7 @@ srv := &http.Server{
 | Cenário | Stack Recomendada | Motivo Prático |
 | :--- | :--- | :--- |
 | **Fullstack Web / SaaS rápido** | Next.js (Route Handlers) ou Express/Fastify + Postgres | Mesmo idioma (TS) no front e back, ecossistema enorme |
-| **Time médio/grande em TS** | NestJS + Drizzle/Prisma + Postgres | Estrutura modular, DI nativo e padronização entre squads |
+| **Time médio/grande em TS** | NestJS + Drizzle/Prisma + Postgres | Estrutura modular, DI nativo e padronização entre times |
 | **APIs de IA, Dados e ML** | FastAPI + Pydantic v2 + SQLAlchemy 2.0 | Async nativo, ecossistema Python de IA e OpenAPI automático |
 | **CRUD rápido com painel pronto** | Django/DRF ou Laravel | Produtividade máxima, auth, admin, ORM e filas prontas |
 | **Corporativo / Fintech / Compliance** | ASP.NET Core (C#) ou Spring Boot (Java) | Tipagem forte, segurança madura, alta escala e governança |

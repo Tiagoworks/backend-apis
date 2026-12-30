@@ -2,16 +2,18 @@
 
 Pedir um backend genérico para uma IA costuma render código que roda bonito na máquina local e quebra na primeira semana em produção. Faltam validação na borda, filtro de `tenant_id` nas queries, chave de idempotência no webhook de pagamento e índice no banco. Na primeira rajada de tráfego ou reenvio do gateway, o estoque fica negativo, a cobrança Pix dispara duas vezes ou o servidor trava tentando gerar um export dentro da requisição HTTP.
 
-A `construir-backend-e-apis` é uma **Skill Agent** em português do Brasil (padrão aberto `SKILL.md`) que projeta, constrói, provisiona em serviços externos e endurece backends prontos para produção. Ela cobre desde APIs web e SaaS B2B até apps mobile offline-first, e-commerce com Pix e servidores de jogos, otimizada para economia de janela de contexto (carregamento progressivo), carregando apenas os módulos exigidos pela tarefa.
+A `backend-apis` é uma **Skill Agent** em português do Brasil (padrão aberto `SKILL.md`) que projeta, constrói, provisiona em serviços externos e endurece backends prontos para produção. Ela cobre desde APIs web e SaaS B2B até apps mobile offline-first, e-commerce com Pix e servidores de jogos.
 
-**Tipo:** Skill Agent (opera em etapas obrigatórias com gates de validação e carregamento progressivo de referências para economizar janela de contexto).
+Esta skill passou por **compactação e otimização de instruções com carregamento progressivo sob demanda**, mantendo o `SKILL.md` enxuto e abrindo apenas os módulos necessários **sem encher a janela de contexto**.
+
+**Tipo:** Skill Agent (opera em duas fases: base linear em 1 disparo seguida de camada agêntica com etapas, gates binários e loop de correção, com carregamento progressivo de referências).
 
 ## Por que entrega backends que aguentam produção
 
 - **22 módulos especializados sob demanda:** em vez de despejar milhares de linhas de documentação genérica no contexto, a skill lê apenas os módulos do cenário atual. Se você vai subir uma API em Fastify com Postgres e Asaas, ela abre apenas esses arquivos e ignora o resto.
-- **Oito invariantes aplicados em toda entrega:** toda rota nasce com validação tipada e erro padronizado em RFC 9457, autorização no servidor contra IDOR, escritas críticas atômicas e idempotentes contra TOCTOU, HTTP rápido delegando trabalho pesado para fila com DLQ, queries conferidas com `EXPLAIN` e paginação por cursor, segredos fora do Git, proteção contra prompt injection em payloads externos e prova mínima executada antes de encerrar.
+- **Sete invariantes aplicados em toda entrega:** toda rota nasce com validação tipada e erro padronizado em RFC 9457, autorização no servidor contra IDOR, escritas críticas atômicas e idempotentes contra TOCTOU, HTTP rápido delegando trabalho pesado para fila com DLQ, queries conferidas com `EXPLAIN` e paginação por cursor, segredos fora do Git com fronteira de confiança e prova mínima executada antes de encerrar (incluindo `scripts/api_hygiene_check.py`).
 - **Infraestrutura operada ponta a ponta:** provisiona bancos, variáveis e webhooks seguindo a ordem **MCP oficial conectado -> CLI/API -> Computer Use**, com catálogo de servidores MCP (Supabase, Neon, Firebase, Cloudflare, Vercel, Stripe, PayPal, Asaas, Mercado Pago e AbacatePay).
-- **Prova real antes de declarar pronto:** o agente só encerra depois de rodar e mostrar build e typecheck sem erros, testes de contrato com cenários `401`/`403` anti-IDOR e idempotência, além de conectividade real com o banco ou `/readyz`.
+- **Prova real antes de declarar pronto:** o agente só encerra depois de rodar e mostrar build e typecheck sem erros, testes de contrato com cenários `401`/`403`/`404` anti-IDOR e idempotência, `scripts/api_hygiene_check.py` aprovado e conectividade real com o banco ou `/readyz`.
 - **Modo autônomo multi-agente opcional:** para construções grandes do zero, o módulo `09` ativa uma equipe com quórum unânime, dois ciclos cegos limpos, evidência executada e selo do Juiz Imparcial.
 
 ## Cenários e módulos cobertos
@@ -24,7 +26,6 @@ A `construir-backend-e-apis` é uma **Skill Agent** em português do Brasil (pad
   - `12`: jogos casuais, hypercasual, idle e turnos (auth guest com upgrade, Cloud Save versionado, leaderboards anti-cheat/shadowban, AdMob SSV e IAP).
   - `13`: multiplayer em tempo real web, mobile e indie (Colyseus v0.18, Durable Objects, WebRTC/TURN, WebTransport, Nakama, EOS, UGS, PlayFab, Photon e Glicko-2).
   - `14`: FPS 60+ Hz, Battle Royale 60 a 100 jogadores, MMO e LiveOps (Agones, Open Match, Hathora, Edgegap, GameLift, UDP/ENet/QUIC, lag compensation, AOI, Zone Servers, anti-duping, Gacha com CSPRNG e anti-cheat em duas camadas).
-- **Protocolo multi-agente (`09`):** acionado somente quando o pedido exige construção autônoma completa de backend em equipe.
 
 ## Exemplos de pedidos
 
@@ -35,16 +36,17 @@ A `construir-backend-e-apis` é uma **Skill Agent** em português do Brasil (pad
 
 ## Quando não usar
 
-Use `criar-sites-e-web-apps` para design e interface visual, `engenharia-e-codigo-limpo` para correções cirúrgicas ou TDD pontual, `cyclic-worker-team` para auditar e endurecer em ciclos um backend ou billing que já existe em produção, e `work-brainstorm` para ideação aberta antes de escolher a arquitetura.
+Use `sites-e-apps` para design e interface visual, `ajuste-cirurgico` para correções cirúrgicas ou TDD pontual, `multi-agentes` para auditar e endurecer em ciclos um backend ou billing que já existe em produção, e `work-brainstorm` para ideação aberta antes de escolher a arquitetura.
 
 ## Estrutura da skill
 
 ```text
-construir-backend-e-apis/
+backend-apis/
 ├── SKILL.md
 ├── README.md
 ├── LICENSE
-├── .gitignore
+├── scripts/
+│   └── api_hygiene_check.py
 └── references/
     ├── 01-apis-contratos-e-stacks.md
     ├── 02-autenticacao-e-seguranca.md
@@ -54,6 +56,7 @@ construir-backend-e-apis/
     ├── 07-filas-cache-storage-e-email.md
     ├── 08-tempo-real-e-ia-no-backend.md
     ├── 22-observabilidade-docker-e-deploy.md
+    ├── catalogo-modulos-especializados.md
     └── sub/
         ├── 04-firebase-convex-e-baas.md
         ├── 09-protocolo-parada-subagentes.md
@@ -73,16 +76,16 @@ construir-backend-e-apis/
 
 ## Instalação e uso
 
-Funciona em qualquer agente compatível com Agent Skills que tenha leitura/escrita de arquivos e terminal (com suporte opcional a servidores MCP, CLIs e Computer Use para provisionamento externo). Baixe `construir-backend-e-apis.zip` na aba Releases e importe pela interface de skills, ou copie a pasta `construir-backend-e-apis/` para o diretório de skills do seu agente:
+Funciona em qualquer agente compatível com Agent Skills que tenha leitura/escrita de arquivos e terminal (com suporte opcional a servidores MCP, CLIs e Computer Use para provisionamento externo). Baixe `backend-apis.zip` na aba Releases e importe pela interface de skills, ou copie a pasta `backend-apis/` para o diretório de skills do seu agente:
 
 - **Chats e apps com suporte a Agent Skills (upload do `.zip`):** Claude (Claude.ai), Gemini (web e Chrome), ChatGPT (planos com Skills) e Grok Build
-- **Claude Code:** `~/.claude/skills/construir-backend-e-apis` ou `.claude/skills/construir-backend-e-apis`
-- **Google Antigravity, Codex, Grok Build, OpenCode, Roo Code e padrão aberto:** `.agents/skills/construir-backend-e-apis`
-- **Cursor:** `.cursor/skills/construir-backend-e-apis`
-- **GitHub Copilot e VS Code:** `.github/skills/construir-backend-e-apis`
-- **Gemini CLI:** `~/.gemini/skills/construir-backend-e-apis` ou `.gemini/skills/construir-backend-e-apis`
+- **Claude Code:** `~/.claude/skills/backend-apis` ou `.claude/skills/backend-apis`
+- **Google Antigravity, Codex, Grok Build, OpenCode, Roo Code e padrão aberto:** `.agents/skills/backend-apis`
+- **Cursor:** `.cursor/skills/backend-apis`
+- **GitHub Copilot e VS Code:** `.github/skills/backend-apis`
+- **Gemini CLI:** `~/.gemini/skills/backend-apis` ou `.gemini/skills/backend-apis`
 
-Se o repositório estiver vazio e você não escolher uma stack, a skill adota TypeScript, Fastify (ou Hono em edge), Drizzle e PostgreSQL, registra a escolha em uma linha e começa a construir.
+Para a stack padrão adotada quando o repositório estiver vazio, consulte `SKILL.md` (Seção 1, item 1).
 
 ## Licença
 

@@ -25,13 +25,13 @@ CREATE INDEX idx_outbox_pending ON outbox_events (id) WHERE processed_at IS NULL
 - **Rotação dupla de segredo:** guarde `secret_encrypted` (KMS) e `previous_secret_encrypted` com `previous_secret_expires_at`. Durante a janela de rotação (ex.: 24h), envie ambas as assinaturas no header (`v1=<nova>,v1=<antiga>`) para migração sem downtime.
 - **Proteção anti-SSRF em tempo de entrega:**
   1. Aceite apenas `https://` em produção (bloqueie `http`, credenciais na URL e portas fora de 443).
-  2. Resolva DNS antes de conectar, rejeite **todos** os IPs privados/reservados (`0.0.0.0/8`, `127.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `::1`, `fc00::/7`, `fe80::/10` e IPv4-mapped IPv6 `::ffff:0:0/96`, desembrulhando o IPv4 interno antes de validar) e abra o socket diretamente no IP validado (bloqueia DNS rebinding).
+  2. Resolva DNS antes de conectar, rejeite todas as faixas privadas/reservadas e IPv4-mapped IPv6 conforme a lista canônica em `../02-autenticacao-e-seguranca.md` (Seção 3, anti-SSRF) e abra o socket diretamente no IP validado (bloqueia DNS rebinding).
   3. Desative redirects (`redirect: 'error'`), fixe timeout curto (5 a 10s) e limite leitura do corpo de resposta a 4 KB para log.
 - **Retry e Circuit Breaker por endpoint:** aplique backoff exponencial com jitter (1m, 5m, 30m, 2h, 6h, 12h) apenas para timeout, erro de rede, `429` e `5xx`. Trate demais `4xx` como falha permanente. Após falhas consecutivas prolongadas (ex.: 50 falhas ou 5 dias), marque o endpoint `disabled` e notifique o admin da organização por e-mail.
 
 ## 3. Motor de Notificações Multi-Canal
 
-- **Pipeline de roteamento:** evento de domínio -> resolver destinatários -> checar preferências `(user_id, topic, channel)` e `quiet_hours` no timezone do usuário (ignorado apenas em alertas `critical` de segurança/billing) -> deduplicar por `dedupe_key` -> agrupar digest opcional (ex.: janela de 5 min) -> enfileirar por canal.
+- **Pipeline de roteamento:** evento de domínio -> resolver destinatários -> checar preferências `(user_id, topic, channel)` e `quiet_hours` no timezone do usuário (ignorado apenas em alertas `critical` de segurança/billing) -> deduplicar por `dedupe_key` -> agrupar resumo periódico (digest) opcional (ex.: janela de 5 min) -> enfileirar por canal.
 - **Inbox in-app:** tabela `notifications (id, org_id, user_id, topic, payload, read_at, archived_at, created_at)` paginada por cursor `(created_at, id)` com índice parcial `WHERE read_at IS NULL` para `unread_count` e ping leve via SSE/WebSocket (`08`).
 - **WhatsApp (Cloud API oficial vs. Evolution API):** na Cloud API oficial, mensagens iniciadas pela empresa fora da janela de 24h **exigem** template pré-aprovado pela Meta e tratamento dos webhooks de status (`sent`, `delivered`, `read`, `failed`). Em Evolution API (self-hosted), isole em fila com rate limit estrito por instância, backoff em queda de sessão e fallback para e-mail/SMS.
 - **SMS (anti-pumping):** restrinja a OTP e alertas críticos, com rate limit por telefone + IP + org e bloqueio de prefixos/países não atendidos contra *SMS Pumping* (toll fraud).

@@ -17,7 +17,7 @@ Combine precisão exata de palavras/códigos (FTS) com relevância semântica (`
 ```sql
 WITH fts AS (
   SELECT id, row_number() OVER (ORDER BY ts_rank_cd(search_tsv, q) DESC) AS r
-  FROM documents, websearch_to_tsquery('portuguese', unaccent($2)) q
+  FROM documents, websearch_to_tsquery('portuguese', public.unaccent_immutable($2)) q
   WHERE org_id = $1 AND deleted_at IS NULL AND search_tsv @@ q
   ORDER BY ts_rank_cd(search_tsv, q) DESC
   LIMIT 40
@@ -41,7 +41,7 @@ LIMIT 20;
 Migre para Meilisearch ou Typesense quando precisar de busca instantânea (< 30ms) com facetas dinâmicas (contagens por filtro), sinônimos gerenciáveis ou alívio de CPU no banco transacional.
 
 - **Nunca exponha a chave admin no frontend:** emita **Tenant Tokens** (Meilisearch) ou **Scoped Search API Keys** (Typesense) no backend com filtro embutido `org_id = <id>` e TTL curto.
-- **Sincronização sem downtime:** alimente em lotes assíncronos via `outbox_events` (`16`). Em mudanças de schema/ranking, reindexe em índice novo (`products_v2`) e faça swap atômico via alias.
+- **Sincronização sem downtime:** alimente em lotes assíncronos via `outbox_events` (`16`). Em mudanças de schema/ranking, reindexe em índice novo (`products_v2`) e faça troca atômica via alias.
 
 ## 4. Exports Pesados (CSV, XLSX e PDF) em Streaming O(1)
 

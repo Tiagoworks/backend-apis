@@ -11,7 +11,7 @@ Trate todo fluxo de billing de forma defensiva contra falhas de rede, reenvio de
 ## 2. Segurança, Idempotência e Receita de Webhook
 
 - **Verificação criptográfica no `rawBody`:** leia o corpo bruto antes de qualquer `JSON.parse()` ou middleware global (`express.json()`), valide `bufA.length === bufB.length` (evita `RangeError` / `500`) e compare com `crypto.timingSafeEqual`. Isente a rota de CSRF.
-- **Anti-replay e idempotência com Transactional Outbox:** rejeite timestamps fora da janela de 300s (mantendo NTP ativo). Crie `webhook_events` com `UNIQUE (provider, event_id)` e status `pending -> processed` gravado atomicamente antes de responder `200`. Em duplicidade, responda `200` sem reprocessar; em falha de persistência no banco, retorne `5xx` para o gateway retentar. Um worker outbox dedicado faz polling de `webhook_events WHERE status = 'pending'` com `FOR UPDATE SKIP LOCKED` (impedindo perda silenciosa caso a fila caia após o `INSERT`).
+- **Anti-replay e idempotência com Transactional Outbox:** rejeite timestamps fora da janela de 300s (mantendo NTP ativo). Crie `webhook_events` com `UNIQUE (provider, event_id)` gravando `status = 'pending'` atomicamente antes de responder `200` (e transicionando para `processed` no worker). Em duplicidade, responda `200` sem reprocessar; em falha de persistência no banco, retorne `5xx` para o gateway retentar. Um worker outbox dedicado faz polling de `webhook_events WHERE status = 'pending'` com `FOR UPDATE SKIP LOCKED` (impedindo perda silenciosa caso a fila caia após o `INSERT`).
 
 ```ts
 // Exemplo genérico HMAC hex; para Stripe use stripe.webhooks.constructEvent(rawBody, sigHeader, secret)

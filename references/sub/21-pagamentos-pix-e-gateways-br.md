@@ -16,7 +16,7 @@ Aplique estas regras quando cobrar via **Pix**, **boleto**, **parcelamento nacio
 ## 3. PagBank / PagSeguro (Parcelamento, Pix e Cartão)
 
 - **Ambientes e autenticação:** Sandbox em `https://sandbox.api.pagseguro.com` e Produção em `https://api.pagseguro.com` com `Authorization: Bearer <TOKEN>`.
-- **Assinatura assimétrica ECDSA + SHA-256:** o PagBank substituiu o modelo antigo (`x-authenticity-token`) pela validação com **chave pública ECDSA + SHA-256** no header **`x-payload-signature`** (consulte/renove a chave pública via `PUT /public-keys` com `{"type": "webhook"}`). Durante rotação, `x-payload-signature` pode trazer múltiplas assinaturas; valide contra todas e rejeite ausentes ou inválidas.
+- **Assinatura assimétrica ECDSA + SHA-256:** o PagBank substituiu o modelo antigo (`x-authenticity-token`) pela validação com **chave pública ECDSA + SHA-256** no header **`x-payload-signature`** (consulte a chave pública via `GET /public-keys?type=webhook`; use `PUT /public-keys` com `{"type": "webhook"}` apenas para alterar/renovar após 7 dias). Durante rotação, `x-payload-signature` pode trazer múltiplas assinaturas; valide contra todas e rejeite ausentes ou inválidas.
 
 ## 4. Pagar.me / Stone (Core API v5 e Split de Marketplace)
 

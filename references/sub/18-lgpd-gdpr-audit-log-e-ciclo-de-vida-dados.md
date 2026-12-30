@@ -16,25 +16,25 @@ BEFORE UPDATE OR DELETE ON audit_logs
 FOR EACH ROW EXECUTE FUNCTION deny_audit_mutation();
 ```
 
-## 2. Consentimento Versionado
+## 2. Consentimento Versionado e Minimização
 
-Nunca reduza consentimento a um boolean `accepted_terms = true`. Mantenha uma tabela append-only `user_consents (user_id, purpose, policy_version, granted boolean, source, ip_address, user_agent, created_at)`. Toda revogação grava nova linha com `granted = false`, preservando prova jurídica do histórico completo.
+Nunca reduza consentimento a um boolean `accepted_terms = true`. Mantenha uma tabela append-only `user_consents (user_id, purpose, policy_version, granted boolean, source, ip_address, user_agent, created_at)`. Toda revogação grava nova linha com `granted = false`, preservando prova jurídica do histórico completo. Colete apenas os dados estritamente necessários (LGPD art. 6º, III), com finalidade documentada (art. 6º, I) e base legal explícita (art. 7º).
 
 ## 3. Direito ao Esquecimento vs. Integridade Fiscal
 
-Na LGPD (Art. 16) e GDPR (Art. 17), obrigações legais e fiscais prevalecem sobre exclusão física de faturas, notas fiscais e ledger contábil (guarda típica de 5 anos no Brasil).
+Na LGPD (Art. 16 e Art. 18) e GDPR (Art. 17), obrigações legais e fiscais prevalecem sobre exclusão física de faturas, notas fiscais e ledger contábil (guarda típica de 5 anos no Brasil).
 
 - **Padrão Tombstone + Anonimização:**
   1. Em vez de `DELETE FROM users` (que quebra FKs financeiras e auditoria), substitua PII por valores irreversíveis (`email = 'deleted_' || id || '@anon.invalid'`, `name = 'Usuário Removido'`, `phone = NULL`, `cpf_cnpj = NULL`, `password_hash = NULL`, `anonymized_at = NOW()`).
   2. Revogue imediatamente sessões, tokens OAuth, `device_tokens` de push e API keys pessoais.
   3. Publique `user.anonymized` via Outbox (`16`) para remover documentos do Meilisearch/Typesense, limpar caches Redis e cancelar agendamentos futuros.
   4. Mantenha snapshots fiscais estritamente isolados em `fiscal_documents` com acesso restrito e TTL legal, sem reutilização para analytics ou marketing.
-  5. Mascare CPF, e-mail e telefone no logger estruturado para não reter PII em texto puro nos arquivos de log.
+  5. Mascare CPF (`***.***.***-**`), e-mail, cartão e telefone no logger estruturado para não reter PII em texto puro nos arquivos de log.
 
 ## 4. Portabilidade (DSAR) e Retenção em Lotes
 
 - **DSAR (Exportação do Titular):** exija reautenticação recente, enfileire job assíncrono que coleta apenas dados do titular (nunca dados de terceiros da mesma org), entregue ZIP com JSON estruturado + anexos próprios via presigned URL temporária e grave evento no Audit Log.
-- **Retenção automatizada:** mantenha matriz de TTL por categoria (ex.: logs de webhook 30d, exports 7d, sessões expiradas 30d, contas soft-deleted 30d, fiscal 5 anos) e execute purge em lotes pequenos (`DELETE FROM ... WHERE id IN (SELECT id FROM ... WHERE expires_at < NOW() LIMIT 1000)`) para evitar locks longos.
+- **Retenção automatizada e prazos no Brasil:** mantenha matriz de TTL por categoria (ex.: logs de acesso de aplicação **6 meses** conforme Marco Civil da Internet, logs de webhook 30d, exports 7d, sessões expiradas 30d, contas inativas 2 anos para anonimização/expurgo, documentos fiscais **5 anos**) e execute purge em lotes pequenos (`DELETE FROM ... WHERE id IN (SELECT id FROM ... WHERE expires_at < NOW() LIMIT 1000)`) para evitar locks longos.
 
 ## 5. Soft Delete vs. Hard Delete
 
@@ -47,3 +47,9 @@ CREATE UNIQUE INDEX uq_projects_org_slug_active
 ON projects (org_id, slug)
 WHERE deleted_at IS NULL;
 ```
+
+## 6. Incidentes (ANPD), Operadores e Conformidade CDC/IA (Brasil)
+
+- **Comunicação de incidentes (Res. CD/ANPD nº 15/2024):** em vazamento relevante de dados pessoais, mantenha plano de resposta (detectar, conter, erradicar, recuperar, pós-mortem) com **prazo de 3 dias úteis** para comunicar à **ANPD e aos titulares** (multa administrativa de até 2% do faturamento, limitada a R$ 50 milhões por infração).
+- **Operadores (DPA) e vulnerabilidades:** formalize Acordo de Tratamento de Dados (DPA) com nuvem, gateway e provedor de e-mail; adote SLA interno de correção de vulnerabilidades (crítica 24h, alta 7d, média 30d).
+- **CDC e transparência de IA no backend:** suporte cancelamento de assinatura em 1 clique sem atrito (tão fácil quanto assinar), estorno dentro do direito de arrependimento de **7 dias** em compras online (CDC art. 49) e flag de transparência quando respostas ou decisões forem geradas por IA (com rota de escalonamento para humano).

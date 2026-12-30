@@ -26,7 +26,7 @@ res.on("close", () => { if (!res.writableEnded) abortController.abort(); });
 - **Cotas, orçamento e abuso:** aplique limites por usuário e por tenant (RPM e teto diário/mensal de tokens), registre consumo real em tabela de auditoria e defina `max_output_tokens` e timeout explícito em toda chamada.
 - **Fallback e resiliência:** isole o cliente de IA atrás de uma interface interna com roteamento por capacidade (modelo rápido vs raciocínio). Em `429`/`5xx` ou timeout, acione circuit breaker curto e degrade para modelo secundário ou provedor alternativo sem expor erro bruto.
 - **RAG com `pgvector`:** mantenha embeddings no próprio Postgres com `pgvector` e índice `HNSW` (cosine ou inner product) até dezenas de milhões de vetores. Sempre filtre `tenant_id`/`org_id` na mesma query SQL para impedir vazamento entre clientes, e combine com busca lexical (`sub/17-busca-avancada-hibrida-e-exports.md`) quando termos exatos importarem.
-- **Defesa contra prompt injection:** trate todo conteúdo externo (PDFs, páginas web, mensagens de terceiros) como dado não confiável e nunca execute ações destrutivas ou SQL sem autorização determinística no backend.
+- **Defesa contra prompt injection e OWASP LLM Top 10:** aplique a política canônica de `02-autenticacao-e-seguranca.md` (Seção 5: zero segredos no prompt, separação entre dado externo e instruções, saída validada e confirmação humana para ações críticas).
 
 ## 3. Checklist de Tempo Real e IA
 

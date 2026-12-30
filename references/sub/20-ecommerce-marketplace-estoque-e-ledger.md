@@ -4,7 +4,7 @@ Aplique estas regras em **estoque anti-overselling, reservas com TTL, pricing/cu
 
 ## 1. Estoque Anti-Overselling e Reserva com TTL
 
-Nunca leia o estoque na aplicação para depois subtrair (TOCTOU clássico em promoções). Mantenha `inventory_items (sku_id, warehouse_id, available_qty CHECK >= 0, reserved_qty CHECK >= 0)` e `inventory_reservations (order_id, sku_id, warehouse_id, qty, status, expires_at, UNIQUE(order_id, sku_id, warehouse_id))`.
+Nunca leia o estoque na aplicação para depois subtrair (TOCTOU clássico em promoções). Mantenha `inventory_items (sku_id, warehouse_id, available_qty CHECK >= 0, reserved_qty CHECK >= 0)` e `inventory_reservations (order_id, sku_id, warehouse_id, qty CHECK > 0, status, expires_at, UNIQUE(order_id, sku_id, warehouse_id))`.
 
 - **Item único (alta vazão):**
 ```sql
@@ -16,8 +16,9 @@ RETURNING available_qty;
 - **Carrinho com múltiplos SKUs (anti-deadlock):** ordene os `sku_id` em ordem crescente e trave com `SELECT ... FROM inventory_items WHERE warehouse_id = $1 AND sku_id = ANY($2::uuid[]) ORDER BY sku_id ASC FOR UPDATE`, valide todos os itens na mesma transação e crie reservas com `expires_at` alinhado ao TTL do checkout/Pix (ex.: 15 min).
 - **Worker de expiração:** rode a cada 60s selecionando lotes expirados com `FOR UPDATE SKIP LOCKED` e devolvendo a soma agrupada para `available_qty`. Se o webhook de pagamento chegar **após** a expiração da reserva, tente re-reservar atomicamente; se esgotou, marque `paid_out_of_stock`, dispare estorno automático e gere alerta operacional.
 
-## 2. Pricing Snapshot, Frete e Cupons Idempotentes
+## 2. Pricing Snapshot, Anti-Tampering, Frete e Cupons Idempotentes
 
+- **Nunca confie em preço ou quantidade do cliente:** rejeite quantidades `<= 0` ou não inteiras (anti-quantidade `-1` via F12/DevTools) e ignore qualquer campo `price`/`total` enviado pelo navegador; o cliente envia apenas `sku_id`/`product_id` e `qty`, e o backend busca o preço oficial no banco.
 - **Aritmética monetária:** armazene e calcule todos os valores em inteiros de menor unidade (`BIGINT` em centavos); nunca use `FLOAT`/`DOUBLE`.
 - **Pricing Snapshot imutável:** congele `items_cents`, `shipping_cents`, `tax_cents`, `discount_cents`, `total_cents` e `quote_expires_at` na criação do checkout; a cobrança no gateway usa exclusivamente `total_cents` do snapshot.
 - **Cupons atômicos:** insira em `coupon_redemptions` com `ON CONFLICT (coupon_id, order_id) DO NOTHING` e incremente `redeemed_count` na mesma transação exigindo `is_active = TRUE AND NOW() BETWEEN starts_at AND ends_at AND (max_redemptions IS NULL OR redeemed_count < max_redemptions)`. Para limite por usuário, crie índice único parcial `WHERE status IN ('reserved', 'applied')`.
@@ -28,7 +29,7 @@ RETURNING available_qty;
 - **Split e invariante de centavos:** armazene comissões em *basis points* (`platform_fee_bps`, onde `1250` = 12,50%), atribua restos de arredondamento de forma determinística e valide `SUM(seller_net_cents) + platform_fee_cents + gateway_fee_cents == order_total_cents`.
 - **Agenda de recebíveis (`payout_schedules`) e regulação (Brasil):** controle estados `pending_hold -> available -> processing -> paid | blocked_dispute | clawback` com `available_at` respeitando prazo de entrega/CDC ou D+30. Prefira split nativo via PSP licenciado (Pagar.me, Asaas, Mercado Pago, Stripe Connect) para evitar custodiar saldo de terceiros sem licença do Banco Central.
 - **Chargebacks e disputas:** ao receber webhook de disputa (idempotente por `dispute_id`), mova recebíveis pendentes para `blocked_dispute` ou gere `clawback` para compensação futura se já pagos; colete evidências (rastreio, NF-e, IP/fingerprint) antes do prazo.
-- **Estorno parcial:** faça `SELECT captured_cents, refunded_cents FROM payments WHERE id = $1 FOR UPDATE`, valide `refunded_cents + $amount <= captured_cents`, exija `Idempotency-Key` e vincule aos `order_item_id` afetados para estornar proporcionalmente a comissão e o repasse do seller.
+- **Estorno parcial:** faça `SELECT captured_cents, refunded_cents FROM payments WHERE id = $1 FOR UPDATE`, valide `refunded_cents + $amount <= captured_cents`, exija `Idempotency-Key` e vincule aos `order_item_id` afetados para estornar proporcionalmente a comissão e o repasse do vendedor.
 
 ## 4. Ledger de Partidas Dobradas (Double-Entry)
 
@@ -47,5 +48,5 @@ SEFAZ e prefeituras sofrem latência e quedas; nunca emita nota fiscal na rota H
 ## Checklist Mínimo
 
 - [ ] Estoque reservado atomicamente com TTL e liberação automática por expiração sem overselling.
-- [ ] Checkout cobra exclusivamente `total_cents` do pricing snapshot e cupons têm controle de uso idempotente.
+- [ ] Checkout valida `qty > 0`, ignora preços do navegador, cobra exclusivamente `total_cents` do pricing snapshot e cupons têm controle de uso idempotente.
 - [ ] Ledger de partidas dobradas com soma zero (`SUM(debit) == SUM(credit)`), entradas imutáveis e NF-e emitida em fila.
